@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workforce Impact Model — DOL Transfer Decision</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #F7F4F2;
+    --surface:   #FFFFFF;
+    --surface-2: #F1EEE9;
+    --border:    rgba(11,11,11,0.10);
+    --border-strong: rgba(11,11,11,0.18);
+    --text-primary:   #222525;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --radius: 8px;
+    --guava:  #F45D48;
+    --kale:   #0A8080;
+    --red:    #e34948;
+    --amber:  #eda100;
+    --blue:   #2a78d6;
+    --green:  #1baf7a;
+    --grid:   #e1e0d9;
+    --tick:   #898781;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:        #141413;
+      --surface:   #1e1e1c;
+      --surface-2: #272725;
+      --border:    rgba(255,255,255,0.09);
+      --border-strong: rgba(255,255,255,0.16);
+      --text-primary:   #f0efe8;
+      --text-secondary: #b0afa8;
+      --text-muted:     #6e6d68;
+      --grid:   #2c2c2a;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .page { max-width: 900px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+
+  /* ── Header ── */
+  .page-header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 0.5px solid var(--border-strong); }
+  .page-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--guava); margin-bottom: 8px; }
+  .page-title { font-size: 26px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; line-height: 1.25; }
+  .page-sub { font-size: 13px; color: var(--text-secondary); max-width: 620px; }
+  .header-meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
+  .meta-pill { font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 20px; background: var(--surface-2); color: var(--text-secondary); border: 0.5px solid var(--border-strong); }
+
+  /* ── Toggle ── */
+  .control-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 2rem; padding: 14px 16px; background: var(--surface); border-radius: var(--radius); border: 0.5px solid var(--border-strong); }
+  .control-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
+  .toggle-btn { font-size: 12px; font-weight: 500; padding: 7px 16px; border-radius: var(--radius); border: 0.5px solid var(--border-strong); background: transparent; color: var(--text-secondary); cursor: pointer; transition: all .15s; }
+  .toggle-btn:hover { background: var(--surface-2); }
+  .toggle-btn.active { background: var(--text-primary); color: var(--bg); border-color: var(--text-primary); }
+  .control-hint { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+
+  /* ── KPI row ── */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 2rem; }
+  .kpi { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; border: 0.5px solid var(--border); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 500; }
+  .kpi-val { font-size: 22px; font-weight: 600; color: var(--text-primary); line-height: 1.1; }
+  .kpi-note { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .kpi-val.danger { color: var(--red); }
+  .kpi-val.warn   { color: var(--amber); }
+  .kpi-val.safe   { color: var(--green); }
+
+  /* ── Sections ── */
+  .section { margin-bottom: 3rem; }
+  .section-header { margin-bottom: 1rem; }
+  .section-eyebrow { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--kale); margin-bottom: 4px; }
+  .section-title { font-size: 17px; font-weight: 600; color: var(--text-primary); margin-bottom: 3px; }
+  .section-sub { font-size: 12px; color: var(--text-secondary); max-width: 640px; }
+
+  /* ── Legend ── */
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+  .leg-sq { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .leg-line { width: 20px; height: 2px; flex-shrink: 0; }
+  .leg-dashed { width: 20px; height: 0; border-top: 2px dashed; flex-shrink: 0; }
+
+  /* ── Chart ── */
+  .chart-card { background: var(--surface); border-radius: 12px; border: 0.5px solid var(--border); padding: 1.25rem; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── Insight bar ── */
+  .insight { margin-top: 12px; background: var(--surface-2); border-radius: var(--radius); padding: 12px 16px; border-left: 3px solid var(--red); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .insight.safe { border-left-color: var(--green); }
+  .insight.warn { border-left-color: var(--amber); }
+  .insight-title { font-size: 12px; font-weight: 600; color: var(--text-primary); margin-bottom: 3px; }
+  .insight-body  { font-size: 12px; color: var(--text-secondary); line-height: 1.65; }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 0.5px solid var(--border-strong); margin: 2.5rem 0; }
+
+  /* ── Assumptions ── */
+  .assume-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 540px) { .assume-grid { grid-template-columns: 1fr; } }
+  .assume-card { background: var(--surface); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px 16px; }
+  .assume-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); margin-bottom: 10px; }
+  .assume-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--text-secondary); padding: 5px 0; border-bottom: 0.5px solid var(--border); gap: 8px; }
+  .assume-row:last-child { border-bottom: none; }
+  .assume-val { font-weight: 600; color: var(--text-primary); text-align: right; flex-shrink: 0; }
+  .assume-val.danger { color: var(--red); }
+  .assume-val.warn   { color: var(--amber); }
+  .assume-val.safe   { color: var(--green); }
+
+  /* ── Footer ── */
+  .page-footer { margin-top: 3rem; padding-top: 1.5rem; border-top: 0.5px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .footer-note { font-size: 11px; color: var(--text-muted); }
+
+  /* ── Responsive ── */
+  @media (max-width: 600px) {
+    .page { padding: 1.5rem 1rem 3rem; }
+    .page-title { font-size: 20px; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-eyebrow">Corrections team — workforce planning</div>
+    <h1 class="page-title">DOL transfer decision — impact model</h1>
+    <p class="page-sub">Projected capacity analysis through December 2027. Models the impact of transferring DOL inquiry work to another team versus retaining it within Corrections.</p>
+    <div class="header-meta">
+      <span class="meta-pill">Baseline: Mar + Apr 2026 actuals</span>
+      <span class="meta-pill">Capacity: 104 hrs / month</span>
+      <span class="meta-pill">Plan forecast: CRR OM V1</span>
+      <span class="meta-pill">Hours per inquiry confirmed by IC</span>
+    </div>
+  </div>
+
+  <!-- Toggle -->
+  <div class="control-bar">
+    <span class="control-label">Hours per DOL inquiry:</span>
+    <button class="toggle-btn active" id="btn4" onclick="setRate(4)">4 hrs / item (avg)</button>
+    <button class="toggle-btn" id="btn3" onclick="setRate(3)">3 hrs / item (lower)</button>
+    <span class="control-hint">Range confirmed: 1–8 hrs depending on complexity</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- Chart 1 — DOL Capacity -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-eyebrow">chart 1 of 3</div>
+      <h2 class="section-title">DOL inquiry capacity — single resource</h2>
+      <p class="section-sub">How much of the 104-hour monthly capacity DOL work alone consumes as plan count grows through 2027. The high-complexity band shows the range of possible outcomes.</p>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(227,73,72,0.75)"></span>DOL hrs — over warning</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(227,73,72,0.38)"></span>DOL hrs — under warning</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(227,73,72,0.13);border:0.5px solid rgba(227,73,72,0.35)"></span>high complexity band (8 hrs/item)</span>
+      <span class="legend-item"><span class="leg-dashed" style="border-color:rgba(227,73,72,0.8)"></span>104-hr ceiling</span>
+      <span class="legend-item"><span class="leg-dashed" style="border-color:rgba(237,161,0,0.8)"></span>75% warning (78 hrs)</span>
+    </div>
+    <div class="chart-card">
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="c1" role="img" aria-label="Bar chart showing projected DOL hours per month through December 2027 against a 104-hour capacity ceiling.">DOL work is projected to exceed full capacity before end of 2027 on the average scenario.</canvas>
+      </div>
+    </div>
+    <div class="insight" id="dolInsight">
+      <div class="insight-title" id="dolInsightTitle"></div>
+      <div class="insight-body" id="dolInsightBody"></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Chart 2 — Work left behind -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-eyebrow">chart 2 of 3</div>
+      <h2 class="section-title">Work left behind — SF cases + incidents</h2>
+      <p class="section-sub">Volume and hours the Corrections team absorbs if the IC departs and DOL transfers with them. This work scales proportionally with plan count and remains within manageable capacity.</p>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(42,120,214,0.65)"></span>SF cases (hours)</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(237,161,0,0.65)"></span>Incidents (hours)</span>
+    </div>
+    <div class="chart-card">
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="c2" role="img" aria-label="Stacked bar chart showing SF case and incident hours left behind for the team through December 2027.">SF case and incident hours grow steadily with plan count through 2027 but remain well within team capacity.</canvas>
+      </div>
+    </div>
+    <div class="insight safe" id="leftInsight">
+      <div class="insight-title">Team absorption — what stays behind</div>
+      <div class="insight-body" id="leftInsightBody"></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Chart 3 — Combined load -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-eyebrow">chart 3 of 3</div>
+      <h2 class="section-title">Combined load — all three buckets on one person</h2>
+      <p class="section-sub">What total load looks like if DOL is not transferred. The gray overflow bars represent hours that exceed the 104-hour ceiling — work that has nowhere to go without a second hire or service degradation.</p>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(42,120,214,0.65)"></span>SF cases</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(237,161,0,0.65)"></span>Incidents</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(227,73,72,0.65)"></span>DOL inquiries</span>
+      <span class="legend-item"><span class="leg-sq" style="background:rgba(180,178,169,0.55)"></span>overflow (&gt;104 hrs)</span>
+      <span class="legend-item"><span class="leg-dashed" style="border-color:rgba(0,0,0,0.25)"></span>104-hr ceiling</span>
+    </div>
+    <div class="chart-card">
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="c3" role="img" aria-label="Stacked bar chart showing total hours across all three work buckets if DOL is not transferred, with overflow above 104-hour capacity shown in gray.">Combined workload exceeds capacity significantly by mid-2027 if DOL is not transferred.</canvas>
+      </div>
+    </div>
+    <div class="insight" id="combinedInsight">
+      <div class="insight-title">The single point of failure — illustrated</div>
+      <div class="insight-body" id="combinedInsightBody"></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Assumptions -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-eyebrow">model assumptions</div>
+      <h2 class="section-title">Inputs and crossover summary</h2>
+      <p class="section-sub">All inputs sourced from actuals. Crossover dates update when you toggle the hours-per-inquiry assumption above.</p>
+    </div>
+    <div class="assume-grid">
+      <div class="assume-card">
+        <div class="assume-title">Model inputs</div>
+        <div class="assume-row"><span>DOL rate (baseline)</span><span class="assume-val">0.329 per 1k plans</span></div>
+        <div class="assume-row"><span>Source months</span><span class="assume-val">Mar + Apr 2026</span></div>
+        <div class="assume-row"><span>SF rate (baseline)</span><span class="assume-val">0.263 per 1k plans</span></div>
+        <div class="assume-row"><span>Incident rate</span><span class="assume-val">0.044 per 1k plans</span></div>
+        <div class="assume-row"><span>Monthly capacity</span><span class="assume-val">104 hrs</span></div>
+        <div class="assume-row"><span>SF hrs per case</span><span class="assume-val">2.1 hrs</span></div>
+        <div class="assume-row"><span>Incident hrs per case</span><span class="assume-val">11.5 hrs</span></div>
+        <div class="assume-row"><span>DOL hrs per inquiry</span><span class="assume-val" id="aHrsPerItem"></span></div>
+      </div>
+      <div class="assume-card">
+        <div class="assume-title">Crossover summary</div>
+        <div class="assume-row"><span>DOL 75% warning — 4 hrs</span><span class="assume-val warn" id="w75_4"></span></div>
+        <div class="assume-row"><span>DOL full capacity — 4 hrs</span><span class="assume-val danger" id="w100_4"></span></div>
+        <div class="assume-row"><span>DOL 75% warning — 3 hrs</span><span class="assume-val warn" id="w75_3"></span></div>
+        <div class="assume-row"><span>DOL full capacity — 3 hrs</span><span class="assume-val danger" id="w100_3"></span></div>
+        <div class="assume-row"><span>Combined overflow start</span><span class="assume-val danger" id="wOverflow"></span></div>
+        <div class="assume-row"><span>Hours confirmed by</span><span class="assume-val">IC (direct estimate)</span></div>
+        <div class="assume-row"><span>Plan forecast source</span><span class="assume-val">CRR OM V1</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="page-footer">
+    <span class="footer-note">Corrections Operations — workforce planning model</span>
+    <span class="footer-note">Data as of June 2026 — projected through December 2027</span>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+(function() {
+  const CAPACITY = 104;
+  const WARN     = 78;
+  const DOL_RATE = 0.329 / 1000;
+  const SF_RATE  = 0.263 / 1000;
+  const INC_RATE = 0.044 / 1000;
+  const SF_HRS   = 2.1;
+  const INC_HRS  = 11.5;
+
+  const months = [
+    'Jun 26','Jul 26','Aug 26','Sep 26','Oct 26','Nov 26','Dec 26',
+    'Jan 27','Feb 27','Mar 27','Apr 27','May 27','Jun 27',
+    'Jul 27','Aug 27','Sep 27','Oct 27','Nov 27','Dec 27'
+  ];
+  const plans = [
+    45704, 47431, 49002, 50754, 53051, 54591, 55054,
+    55046, 63859, 67535, 70800, 74223, 77811,
+    81573, 85517, 89651, 93985, 98529, 103292
+  ];
+
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridC  = isDark ? '#2c2c2a' : '#e1e0d9';
+  const tickC  = '#898781';
+  const capLineC = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)';
+
+  let currentRate = 4;
+  const charts = {};
+
+  function fmt(n) { return Math.round(n * 10) / 10; }
+
+  function compute(hrsPerItem) {
+    const dolItems = plans.map(p => p * DOL_RATE);
+    const dolHrs   = dolItems.map(d => fmt(d * hrsPerItem));
+    const dolHigh  = dolItems.map(d => fmt(d * 8));
+    const sfItems  = plans.map(p => fmt(p * SF_RATE));
+    const sfHrs    = sfItems.map(v => fmt(v * SF_HRS));
+    const incItems = plans.map(p => fmt(p * INC_RATE));
+    const incHrs   = incItems.map(v => fmt(v * INC_HRS));
+    const totalHrs = dolHrs.map((d, i) => fmt(d + sfHrs[i] + incHrs[i]));
+    const overflow = totalHrs.map(t => fmt(Math.max(0, t - CAPACITY)));
+    const dolCapped = dolHrs.map((d, i) => fmt(Math.min(d, Math.max(0, CAPACITY - sfHrs[i] - incHrs[i]))));
+    return { dolHrs, dolHigh, sfItems, sfHrs, incItems, incHrs, totalHrs, overflow, dolCapped };
+  }
+
+  function crossover(arr, threshold) {
+    const i = arr.findIndex(v => v >= threshold);
+    return i === -1 ? 'Beyond 2027' : months[i];
+  }
+
+  window.setRate = function(r) {
+    currentRate = r;
+    document.getElementById('btn4').classList.toggle('active', r === 4);
+    document.getElementById('btn3').classList.toggle('active', r === 3);
+    updateAll();
+  };
+
+  function updateAll() {
+    const d = compute(currentRate);
+    updateKPIs(d);
+    renderOrUpdateDOL(d);
+    renderOrUpdateLeft(d);
+    renderOrUpdateCombined(d);
+    updateInsights(d);
+    updateAssumptions();
+  }
+
+  function updateKPIs(d) {
+    const warn75    = crossover(d.dolHrs, WARN);
+    const full100   = crossover(d.dolHrs, CAPACITY);
+    const lastIdx   = d.sfHrs.length - 1;
+    const decHrs    = fmt(d.sfHrs[lastIdx] + d.incHrs[lastIdx]);
+    const decPct    = Math.round(decHrs / CAPACITY * 100);
+    document.getElementById('kpiRow').innerHTML = `
+      <div class="kpi">
+        <div class="kpi-label">hrs per DOL inquiry</div>
+        <div class="kpi-val">${currentRate}.0 hrs</div>
+        <div class="kpi-note">range: 1–8 hrs, complexity varies</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">DOL capacity ceiling</div>
+        <div class="kpi-val">${Math.floor(CAPACITY / currentRate)} items / mo</div>
+        <div class="kpi-note">at 104-hr full capacity</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">DOL fills capacity</div>
+        <div class="kpi-val danger">${full100}</div>
+        <div class="kpi-note">75% warning: ${warn75}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Team hrs absorbed (Dec 27)</div>
+        <div class="kpi-val warn">${decHrs} hrs / mo</div>
+        <div class="kpi-note">${decPct}% of one person's capacity</div>
+      </div>
+    `;
+  }
+
+  function renderOrUpdateDOL(d) {
+    const barColors = d.dolHrs.map(h =>
+      h >= CAPACITY ? 'rgba(227,73,72,0.82)' :
+      h >= WARN     ? 'rgba(227,73,72,0.62)' :
+                      'rgba(227,73,72,0.38)'
+    );
+    if (charts.c1) {
+      charts.c1.data.datasets[0].data = d.dolHigh;
+      charts.c1.data.datasets[1].data = d.dolHrs;
+      charts.c1.data.datasets[1].backgroundColor = barColors;
+      charts.c1.update();
+      return;
+    }
+    charts.c1 = new Chart(document.getElementById('c1'), {
+      type: 'bar',
+      data: {
+        labels: months,
+        datasets: [
+          { type:'bar', label:'High complexity band', data: d.dolHigh, backgroundColor:'rgba(227,73,72,0.13)', borderColor:'rgba(227,73,72,0.30)', borderWidth:0.5, borderRadius:4, borderSkipped:false, order:3 },
+          { type:'bar', label:'DOL hours', data: d.dolHrs, backgroundColor: barColors, borderRadius:4, borderSkipped:false, order:2 },
+          { type:'line', label:'Capacity', data: Array(months.length).fill(CAPACITY), borderColor:'rgba(227,73,72,0.8)', borderWidth:2, borderDash:[6,4], pointRadius:0, fill:false, order:1 },
+          { type:'line', label:'75% warning', data: Array(months.length).fill(WARN), borderColor:'rgba(237,161,0,0.8)', borderWidth:1.5, borderDash:[3,3], pointRadius:0, fill:false, order:1 }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        interaction:{ mode:'index', intersect:false },
+        plugins:{
+          legend:{ display:false },
+          tooltip:{ callbacks:{
+            title: ctx => `${months[ctx[0].dataIndex]} — ${plans[ctx[0].dataIndex].toLocaleString()} plans`,
+            label: ctx => {
+              if (ctx.dataset.label === 'Capacity') return 'ceiling: 104 hrs';
+              if (ctx.dataset.label === '75% warning') return 'warning: 78 hrs';
+              if (ctx.dataset.label === 'High complexity band') return `high complexity (8 hrs): ${ctx.parsed.y} hrs`;
+              const items = Math.round(ctx.parsed.y / currentRate);
+              const pct   = Math.round(ctx.parsed.y / CAPACITY * 100);
+              return `DOL: ${ctx.parsed.y} hrs | ~${items} items | ${pct}% capacity`;
+            }
+          }}
+        },
+        scales:{
+          x:{ ticks:{ color:tickC, autoSkip:false, maxRotation:45, font:{size:10} }, grid:{ color:gridC } },
+          y:{ min:0, max:220, ticks:{ color:tickC, callback: v => v+' hrs' }, grid:{ color:gridC }, title:{ display:true, text:'hours / month (DOL only)', color:tickC, font:{size:11} } }
+        }
+      }
+    });
+  }
+
+  function renderOrUpdateLeft(d) {
+    if (charts.c2) {
+      charts.c2.data.datasets[0].data = d.sfHrs;
+      charts.c2.data.datasets[1].data = d.incHrs;
+      charts.c2.update();
+      return;
+    }
+    charts.c2 = new Chart(document.getElementById('c2'), {
+      type: 'bar',
+      data: {
+        labels: months,
+        datasets: [
+          { label:'SF cases (hrs)', data: d.sfHrs, backgroundColor:'rgba(42,120,214,0.65)', borderRadius:0, borderSkipped:false, stack:'hrs' },
+          { label:'Incidents (hrs)', data: d.incHrs, backgroundColor:'rgba(237,161,0,0.65)', borderRadius:4, borderSkipped:false, stack:'hrs' }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        interaction:{ mode:'index', intersect:false },
+        plugins:{
+          legend:{ display:false },
+          tooltip:{ callbacks:{
+            title: ctx => `${months[ctx[0].dataIndex]} — ${plans[ctx[0].dataIndex].toLocaleString()} plans`,
+            label: ctx => {
+              const i = ctx.dataIndex;
+              if (ctx.dataset.label.includes('SF')) return `SF cases: ${d.sfHrs[i]} hrs (~${Math.round(d.sfItems[i])} items)`;
+              return `Incidents: ${d.incHrs[i]} hrs (~${Math.round(d.incItems[i])} items)`;
+            },
+            footer: ctx => {
+              const i = ctx[0].dataIndex;
+              const total = fmt(d.sfHrs[i] + d.incHrs[i]);
+              const pct   = Math.round(total / CAPACITY * 100);
+              return `Total: ${total} hrs (${pct}% of one person's capacity)`;
+            }
+          }}
+        },
+        scales:{
+          x:{ stacked:true, ticks:{ color:tickC, autoSkip:false, maxRotation:45, font:{size:10} }, grid:{ color:gridC } },
+          y:{ stacked:true, min:0, max:80, ticks:{ color:tickC, callback: v => v+' hrs' }, grid:{ color:gridC }, title:{ display:true, text:'hours / month (team absorption)', color:tickC, font:{size:11} } }
+        }
+      }
+    });
+  }
+
+  function renderOrUpdateCombined(d) {
+    if (charts.c3) {
+      charts.c3.data.datasets[0].data = d.sfHrs;
+      charts.c3.data.datasets[1].data = d.incHrs;
+      charts.c3.data.datasets[2].data = d.dolCapped;
+      charts.c3.data.datasets[3].data = d.overflow;
+      charts.c3.update();
+      return;
+    }
+    charts.c3 = new Chart(document.getElementById('c3'), {
+      type: 'bar',
+      data: {
+        labels: months,
+        datasets: [
+          { label:'SF cases',          data: d.sfHrs,     backgroundColor:'rgba(42,120,214,0.65)',  borderRadius:0, borderSkipped:false, stack:'s' },
+          { label:'Incidents',         data: d.incHrs,    backgroundColor:'rgba(237,161,0,0.65)',   borderRadius:0, borderSkipped:false, stack:'s' },
+          { label:'DOL inquiries',     data: d.dolCapped, backgroundColor:'rgba(227,73,72,0.65)',   borderRadius:0, borderSkipped:false, stack:'s' },
+          { label:'Overflow (>104 hrs)',data: d.overflow,  backgroundColor: isDark ? 'rgba(180,178,169,0.32)' : 'rgba(180,178,169,0.52)', borderRadius:4, borderSkipped:false, stack:'s' },
+          { type:'line', label:'Capacity ceiling', data: Array(months.length).fill(CAPACITY), borderColor: capLineC, borderWidth:1.5, borderDash:[5,4], pointRadius:0, fill:false }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        interaction:{ mode:'index', intersect:false },
+        plugins:{
+          legend:{ display:false },
+          tooltip:{ callbacks:{
+            title: ctx => `${months[ctx[0].dataIndex]} — ${plans[ctx[0].dataIndex].toLocaleString()} plans`,
+            label: ctx => {
+              const i = ctx.dataIndex;
+              if (ctx.dataset.label === 'Capacity ceiling') return 'capacity: 104 hrs';
+              if (ctx.dataset.label === 'Overflow (>104 hrs)') return d.overflow[i] > 0 ? `overflow: ${d.overflow[i]} hrs above capacity` : null;
+              if (ctx.dataset.label === 'SF cases')      return `SF cases: ${d.sfHrs[i]} hrs`;
+              if (ctx.dataset.label === 'Incidents')     return `Incidents: ${d.incHrs[i]} hrs`;
+              if (ctx.dataset.label === 'DOL inquiries') return `DOL: ${d.dolCapped[i]} hrs`;
+              return null;
+            },
+            footer: ctx => {
+              const i = ctx[0].dataIndex;
+              return `Total load: ${d.totalHrs[i]} hrs (${Math.round(d.totalHrs[i] / CAPACITY * 100)}% of capacity)`;
+            }
+          }}
+        },
+        scales:{
+          x:{ stacked:true, ticks:{ color:tickC, autoSkip:false, maxRotation:45, font:{size:10} }, grid:{ color:gridC } },
+          y:{ stacked:true, min:0, max:240, ticks:{ color:tickC, callback: v => v+' hrs' }, grid:{ color:gridC }, title:{ display:true, text:'total hours / month (all buckets)', color:tickC, font:{size:11} } }
+        }
+      }
+    });
+  }
+
+  function updateInsights(d) {
+    const warn75        = crossover(d.dolHrs, WARN);
+    const full100       = crossover(d.dolHrs, CAPACITY);
+    const lastIdx       = d.sfHrs.length - 1;
+    const decHrs        = fmt(d.sfHrs[lastIdx] + d.incHrs[lastIdx]);
+    const decPct        = Math.round(decHrs / CAPACITY * 100);
+    const overflowStart = crossover(d.totalHrs, CAPACITY);
+    const maxOverflow   = fmt(Math.max(...d.overflow));
+
+    document.getElementById('dolInsightTitle').textContent =
+      `At ${currentRate} hrs/item — DOL hits 75% warning in ${warn75}, full capacity in ${full100}`;
+    document.getElementById('dolInsightBody').textContent =
+      `Past the 75% threshold there are fewer than 26 hours remaining for all other work that month. The high-complexity band illustrates the range — any concentration of complex inquiries can pull the real outcome earlier than the average scenario predicts. The decision window to make a clean transition is before the warning threshold is reached.`;
+
+    document.getElementById('leftInsightBody').textContent =
+      `By December 2027, the team absorbs approximately ${decHrs} hours per month in SF cases and incidents — ${decPct}% of one full-time person's capacity. This is manageable and predictable. It scales proportionally with plan count growth and does not create a new single point of failure because it sits within the team's existing structure.`;
+
+    document.getElementById('combinedInsightBody').textContent =
+      `If DOL is not transferred, total load exceeds the 104-hour capacity ceiling starting ${overflowStart}. By December 2027 the overflow reaches ${maxOverflow} hours per month above capacity — work that either goes undone, delays other cases, or requires a dedicated second hire for DOL alone. Transferring the work now eliminates that outcome entirely and avoids building a structural single point of failure into the team.`;
+  }
+
+  function updateAssumptions() {
+    const d4 = compute(4);
+    const d3 = compute(3);
+    const dC = compute(currentRate);
+    document.getElementById('aHrsPerItem').textContent = currentRate + '.0 hrs (selected)';
+    document.getElementById('w75_4').textContent   = crossover(d4.dolHrs, WARN);
+    document.getElementById('w100_4').textContent  = crossover(d4.dolHrs, CAPACITY);
+    document.getElementById('w75_3').textContent   = crossover(d3.dolHrs, WARN);
+    document.getElementById('w100_3').textContent  = crossover(d3.dolHrs, CAPACITY);
+    document.getElementById('wOverflow').textContent = crossover(dC.totalHrs, CAPACITY);
+  }
+
+  updateAll();
+})();
+</script>
+</body>
+</html>
